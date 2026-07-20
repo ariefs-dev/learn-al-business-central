@@ -1,0 +1,9 @@
+# AL build artifacts and downloaded symbols
+.alpackages/
+.snapshots/
+.altemplates/
+*.app
+rad.json
+
+# Local tool config
+.claude/settings.local.json
