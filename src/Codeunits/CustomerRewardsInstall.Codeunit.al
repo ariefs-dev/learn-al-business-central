@@ -6,6 +6,11 @@ using System.Media;
 codeunit 50102 "Customer Rewards Install"
 {
     Subtype = Install;
+    // Install code runs before any permission set is assigned, so it needs its own
+    // entitlements to write the seed data below. Matches Microsoft's own install
+    // codeunits, e.g. codeunit 1809 "Assisted Setup Installation".
+    InherentEntitlements = X;
+    InherentPermissions = X;
 
     trigger OnInstallAppPerCompany()
     begin
