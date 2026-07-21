@@ -1,7 +1,21 @@
 # Spec: Customer Rewards Extension
 
 Status: **IMPLEMENTED.** All objects built and compiling clean against BC 28.3 symbols.
-Pending: publish to the sandbox and walk the acceptance table.
+Published to sandbox `AriefsBCSandbox`; wizard and admin pages verified in the client.
+Pending: the reward-accrual walkthrough (steps 5-8 of the acceptance table).
+
+## Deviation from the MS Learn module
+
+The MS Learn "customer rewards" module models **`Activation Code Information`** as a single
+activation record — `Activation Code`, `Date Activated`, `Expiration Date` — with no list of
+acceptable codes; the wizard validates the entered code by other means and writes one row
+recording the activation.
+
+This extension deliberately uses a different model, chosen 2026-07-21: `Activation Code
+Information` is a **catalog of valid codes** (one row per code), seeded at install and validated
+by lookup, with activation *state* held separately in `Customer Rewards Mgt. Setup`. This supports
+multiple codes and a management page (`50102 "Activation Codes"`) at the cost of diverging from the
+tutorial's table shape. It is not a security boundary — the codes ship inside the app.
 
 ## Objective
 
