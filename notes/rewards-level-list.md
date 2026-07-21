@@ -93,3 +93,96 @@ manifest property is added.
 
 - Restore the activation guard when `Customer Rewards Ext. Mgt.` is built.
 - Optionally restore `ContextSensitiveHelpPage` if the manifest URL is set.
+
+---
+
+## From the tutorial: the anatomy of a page
+
+The structure of a page is hierarchical and breaks down into **three sections**.
+
+### 1. Metadata section
+
+The first block contains metadata for the overall page — the page type, the source table it
+shows data from, its number and name, and several properties. For example:
+
+```al
+page 50101 "Rewards Level List"
+{
+    PageType = List;
+    SourceTable = "Reward Level";
+    SourceTableView = sorting("Minimum Reward Points") order(ascending);
+    ApplicationArea = All;
+    UsageCategory = Lists;
+```
+
+### 2. Layout section
+
+The second section describes the page layout — the **visual parts** on the page.
+
+```al
+layout
+{
+    area(content)
+    {
+        repeater(Group)
+        {
+            field(Level; Level)
+            {
+                ApplicationArea = All;
+                Tooltip = 'Specifies the level of reward that the customer has at this point.';
+            }
+
+            field("Minimum Reward Points"; "Minimum Reward Points")
+            {
+                ApplicationArea = All;
+                Tooltip = 'Specifies the number of points that customers must have to reach this level.';
+            }
+        }
+    }
+}
+```
+
+**Control tooltips.** Per the user-assistance model for Business Central, apps are expected to
+apply tooltips to controls on pages. In the client, tooltips appear when you point to the
+caption of the control. The default is an empty string, meaning no tooltip is offered. In the
+example, the `Tooltip` property is set for the fields.
+
+**Application areas.** The `ApplicationArea` property sets the application areas that apply to
+the control. Application areas represent a feature in the system that lets developers,
+administrators, and users define differentiated user experiences — areas are mapped to controls
+to show or hide them on page objects, enabling more or fewer business scenarios. The tag has the
+format *name*, where *name* is the application area, any combination of letters (Aa–Zz) and
+numbers (0–9) without spaces. For example, to specify the Basic and Fixed Assets areas, set the
+property to `Basic, FixedAssets`. Set it to `All` and the control always appears. If one or more
+application areas are enabled in a session, any control **not** tagged with an application area
+won't appear.
+
+**Discoverable pages or reports.** The `UsageCategory` property is a required setting used
+together with `ApplicationArea`. It enables a page or report to be discoverable through the
+**Tell Me** feature. If `UsageCategory` is `None` or not specified:
+
+- The page or report won't show up in search.
+- Users can't bookmark a link to it from the user interface.
+
+### 3. Published actions section
+
+The third section details the actions published on the page. In the Rewards Level List page, no
+custom actions are defined.
+
+---
+
+### How this maps to our actual object
+
+Our compiled `page 50101` currently does **not** set `ApplicationArea` or `UsageCategory` at the
+page level (only `ApplicationArea = All` on each field). Consequence: per the rule above, the
+page is **not yet discoverable via Tell Me** and can't be bookmarked. To make it discoverable,
+add to the metadata section:
+
+```al
+ApplicationArea = All;
+UsageCategory = Lists;
+```
+
+(The tutorial's layout example also uses the bare-name field form `field(Level; Level)`; our
+object uses `field(Level; Rec.Level)` because the current compiler requires the `Rec.` prefix —
+see the gotcha above.)
