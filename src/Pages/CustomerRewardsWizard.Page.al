@@ -63,6 +63,12 @@ page 50101 "Customer Rewards Wizard"
                         end;
                     }
                 }
+                group(InvalidCodeWarning)
+                {
+                    Caption = '';
+                    InstructionalText = 'That activation code is not valid or has expired. Check the code and enter it again.';
+                    Visible = InvalidCodeWarningVisible;
+                }
             }
 
             group(FinishStep)
@@ -157,21 +163,27 @@ page 50101 "Customer Rewards Wizard"
         ActivateStepVisible := Step = Step::Activate;
         FinishStepVisible := Step = Step::Finish;
 
-        BackActionEnabled := Step <> Step::Welcome;
-        FinishActionEnabled := Step = Step::Finish;
+        ActivationCodeIsValid := CustomerRewardsMgt.ValidateActivationCode(ActivationCode);
 
-        // The terms gate leaving the welcome step; a non-empty code gates leaving activation.
+        // Explain the block rather than just disabling Next, so an invalid code is never a
+        // dead end the user has to guess their way out of.
+        InvalidCodeWarningVisible := (Step = Step::Activate) and (ActivationCode <> '') and not ActivationCodeIsValid;
+
+        BackActionEnabled := Step <> Step::Welcome;
+
+        // Each step gates its own exit: the terms gate the welcome step, and a *valid*
+        // code gates activation -- checking only for a non-empty code would let an invalid
+        // one reach the finish step, where Finish is disabled and nothing explains why.
         case Step of
             Step::Welcome:
                 NextActionEnabled := TermsAccepted;
             Step::Activate:
-                NextActionEnabled := ActivationCode <> '';
+                NextActionEnabled := ActivationCodeIsValid;
             Step::Finish:
                 NextActionEnabled := false;
         end;
 
-        FinishActionEnabled :=
-            FinishActionEnabled and TermsAccepted and CustomerRewardsMgt.ValidateActivationCode(ActivationCode);
+        FinishActionEnabled := (Step = Step::Finish) and TermsAccepted and ActivationCodeIsValid;
 
         CurrPage.Update(false);
     end;
@@ -186,4 +198,6 @@ page 50101 "Customer Rewards Wizard"
         BackActionEnabled: Boolean;
         NextActionEnabled: Boolean;
         FinishActionEnabled: Boolean;
+        ActivationCodeIsValid: Boolean;
+        InvalidCodeWarningVisible: Boolean;
 }
