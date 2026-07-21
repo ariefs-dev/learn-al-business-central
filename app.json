@@ -1,7 +1,7 @@
 {
   "id": "64ab3786-9e6c-4a85-bdd2-f4c983012578",
   "name": "Customer Rewards",
-  "publisher": "Default Publisher",
+  "publisher": "Ariefs Dev",
   "version": "1.0.0.0",
   "brief": "Accrue reward points for sales orders and assign reward levels.",
   "description": "Customers accrue one reward point for each sales order. Reward levels are configurable with a minimum reward points threshold, and a customer is assigned the highest level they qualify for. The extension must be activated through an Assisted Setup wizard before points accrue.",
