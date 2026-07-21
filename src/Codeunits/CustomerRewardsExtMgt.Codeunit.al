@@ -15,14 +15,13 @@ codeunit 50101 "Customer Rewards Ext Mgt"
         exit(false);
     end;
 
-    // Opens the Customer Rewards Assisted Setup Guide.
-    // Parked: page "Customer Rewards Wizard" is a later object. Restore when it exists.
-    // procedure OpenCustomerRewardsWizard();
-    // var
-    //     CustomerRewardsWizard: Page "Customer Rewards Wizard";
-    // begin
-    //     CustomerRewardsWizard.RunModal();
-    // end;
+    // Opens the Customer Rewards Assisted Setup Guide
+    procedure OpenCustomerRewardsWizard();
+    var
+        CustomerRewardsWizard: Page "Customer Rewards Wizard";
+    begin
+        CustomerRewardsWizard.RunModal();
+    end;
 
     // Opens the Reward Level page
     procedure OpenRewardsLevelPage();
@@ -81,16 +80,16 @@ codeunit 50101 "Customer Rewards Ext Mgt"
         ActivationCodeInfo: Record "Activation Code Information";
         ResponseText: Text;
         Result: JsonToken;
-        JsonRepsonse: JsonToken;
+        JsonResponse: JsonToken;
     begin
         if not CanHandle() then
             exit; // use the mock
 
         // Get response from external service and update activation code information if successful
         if (GetHttpResponse(ActivationCode, ResponseText)) then begin
-            JsonRepsonse.ReadFrom(ResponseText);
+            JsonResponse.ReadFrom(ResponseText);
 
-            if (JsonRepsonse.SelectToken('ActivationResponse', Result)) then
+            if (JsonResponse.SelectToken('ActivationResponse', Result)) then
                 if (Result.AsValue().AsText() = 'Success') then begin
                     if (ActivationCodeInfo.FindFirst()) then
                         ActivationCodeInfo.Delete();
