@@ -58,6 +58,16 @@ that fields added by an extension must use IDs from the app's allocated range.
 Committed as the tutorial has it (10001) to stay faithful; recommended change is `10001` ->
 `50100` before publishing.
 
+## From the tutorial: rules to remember about table extensions
+
+- Only tables with the **`Extensible`** property set to `true` can be extended.
+- Extension objects can have a name with a maximum length of **30 characters**.
+- **System and virtual tables can't be extended.** System tables are created in the ID range of
+  **2,000,000,000 and above**.
+- In a single extension, you can only create **one** table extension object for a given table.
+  You can have multiple table extension objects in an extension if they each extend a
+  *different* table. And multiple extensions (apps) can each extend the *same* table object.
+
 ## Carry forward
 
 - The reward-level assignment side (a `Reward Level` field on `Customer`) is not added here yet;
