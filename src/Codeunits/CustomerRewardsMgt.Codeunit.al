@@ -16,46 +16,59 @@ codeunit 50100 "Customer Rewards Mgt."
     end;
 
     /// <summary>
-    /// No reward points accrue until the extension has been activated through the wizard.
+    /// No reward points accrue until the extension has been activated through the wizard
+    /// and the activation has not expired.
     /// </summary>
     procedure IsActivated(): Boolean
     var
         CustomerRewardsMgtSetup: Record "Customer Rewards Mgt. Setup";
+        ActivationCodeInformation: Record "Activation Code Information";
     begin
         if not CustomerRewardsMgtSetup.Get() then
             exit(false);
 
-        exit(CustomerRewardsMgtSetup."Extension Activated");
-    end;
-
-    /// <summary>
-    /// A code is valid when it is known and has not expired.
-    /// </summary>
-    procedure ValidateActivationCode(ActivationCode: Code[50]): Boolean
-    var
-        ActivationCodeInformation: Record "Activation Code Information";
-    begin
-        if ActivationCode = '' then
+        if not CustomerRewardsMgtSetup."Extension Activated" then
             exit(false);
 
-        if not ActivationCodeInformation.Get(ActivationCode) then
+        // Expiry lives on the activation record, so a lapsed activation stops accrual.
+        if not ActivationCodeInformation.Get(CustomerRewardsMgtSetup."Activation Code") then
             exit(false);
 
         exit(ActivationCodeInformation.IsValid());
     end;
 
     /// <summary>
+    /// A code is valid when it is known and has not expired.
+    /// </summary>
+    procedure ValidateActivationCode(ActivationCode: Code[50]): Boolean
+    begin
+        // There is no catalog of codes in this model, so a code is valid when it matches
+        // the expected activation code the extension ships with.
+        exit(ActivationCode = ValidCodeTok);
+    end;
+
+    /// <summary>
     /// Activates the extension. Fails unless the terms are accepted and the code is valid.
+    /// Records the activation and its expiry in Activation Code Information.
     /// </summary>
     procedure Activate(ActivationCode: Code[50]; TermsAccepted: Boolean)
     var
         CustomerRewardsMgtSetup: Record "Customer Rewards Mgt. Setup";
+        ActivationCodeInformation: Record "Activation Code Information";
     begin
         if not TermsAccepted then
             Error(TermsNotAcceptedErr);
 
         if not ValidateActivationCode(ActivationCode) then
             Error(InvalidActivationCodeErr);
+
+        if not ActivationCodeInformation.Get(ActivationCode) then begin
+            ActivationCodeInformation.Init();
+            ActivationCodeInformation."Activation Code" := ActivationCode;
+            ActivationCodeInformation."Date Activated" := Today();
+            ActivationCodeInformation."Expiration Date" := CalcDate(ActivationPeriodTok, Today());
+            ActivationCodeInformation.Insert();
+        end;
 
         GetSetup(CustomerRewardsMgtSetup);
         CustomerRewardsMgtSetup."Terms of Use Accepted" := TermsAccepted;
@@ -126,6 +139,10 @@ codeunit 50100 "Customer Rewards Mgt."
 
     var
         NoneLevelTok: Label 'NONE', Locked = true;
+        // The single activation code this extension accepts. In a real product this would be
+        // issued per customer or verified against a service; here it is a fixed value.
+        ValidCodeTok: Label 'REWARDS-ACTIVATE', Locked = true;
+        ActivationPeriodTok: Label '<+1Y>', Locked = true;
         TermsNotAcceptedErr: Label 'You must accept the extension terms of use before you can activate Customer Rewards.';
-        InvalidActivationCodeErr: Label 'That activation code is not valid or has expired. Enter a valid activation code to continue.';
+        InvalidActivationCodeErr: Label 'That activation code is not valid. Enter a valid activation code to continue.';
 }

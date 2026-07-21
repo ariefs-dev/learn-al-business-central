@@ -1,21 +1,25 @@
 # Spec: Customer Rewards Extension
 
-Status: **IMPLEMENTED.** All objects built and compiling clean against BC 28.3 symbols.
-Published to sandbox `AriefsBCSandbox`; wizard and admin pages verified in the client.
-Pending: the reward-accrual walkthrough (steps 5-8 of the acceptance table).
+Status: **IMPLEMENTED (branch `tutorial-design`).** Compiles clean against BC 28.3 symbols.
 
-## Deviation from the MS Learn module
+## Branch: tutorial-design
 
-The MS Learn "customer rewards" module models **`Activation Code Information`** as a single
-activation record — `Activation Code`, `Date Activated`, `Expiration Date` — with no list of
-acceptable codes; the wizard validates the entered code by other means and writes one row
-recording the activation.
+This branch follows the MS Learn "customer rewards" module's data model. It diverges from
+`master`, which uses a catalog-of-codes model with an admin management page.
 
-This extension deliberately uses a different model, chosen 2026-07-21: `Activation Code
-Information` is a **catalog of valid codes** (one row per code), seeded at install and validated
-by lookup, with activation *state* held separately in `Customer Rewards Mgt. Setup`. This supports
-multiple codes and a management page (`50102 "Activation Codes"`) at the cost of diverging from the
-tutorial's table shape. It is not a security boundary — the codes ship inside the app.
+**`Activation Code Information`** is a single activation record, per the module:
+`Activation Code`, `Date Activated`, `Expiration Date`. There is no list of acceptable codes.
+The wizard validates the entered code against the fixed code the extension ships with
+(`REWARDS-ACTIVATE`, defined in `Customer Rewards Mgt.`), and on activation writes one row
+recording the code, the activation date, and an expiry one year out. `IsActivated` is true only
+while that activation record has not passed its expiration date.
+
+Differences from `master`:
+- `Activation Code Information` stores activation state, not a code catalog.
+- No `50102 "Activation Codes"` page and no seeding of demo codes at install.
+- A single fixed valid code rather than multiple seeded codes.
+
+The activation gate is not a security boundary — the valid code is a constant in the app.
 
 ## Objective
 
@@ -102,15 +106,15 @@ One object per file. Filename mirrors the object name, suffixed by type:
 | Minimum Reward Points | 3 | `Integer` | `MinValue = 0`. Must be unique across levels. |
 | Last Modified Date | 4 | `Date` | Set in `OnInsert` / `OnModify`. |
 
-**`50101 "Activation Code Information"`** — valid activation codes and their expiry.
+**`50101 "Activation Code Information"`** — the record of the extension's activation.
 
 | Field | No. | Type | Notes |
 |---|---|---|---|
-| Activation Code | 1 | `Code[50]` | Primary key. |
-| Expiration Date | 2 | `Date` | A code is valid when it exists and `Expiration Date >= Today()`. |
+| Activation Code | 1 | `Code[50]` | Primary key. The code that was used to activate. |
+| Date Activated | 2 | `Date` | When activation happened. Set on activation. |
+| Expiration Date | 3 | `Date` | When the activation lapses. Set to activation date + 1 year. |
 
-Exposes `IsValid()` as a table procedure. The validity rule lives on the table rather than in the
-codeunit so the wizard, `ValidateActivationCode`, and the Activation Codes page cannot drift apart.
+Exposes `IsValid()` — the activation is in effect while `Expiration Date >= Today()`.
 
 **`50102 "Customer Rewards Mgt. Setup"`** — singleton holding activation state.
 
@@ -148,13 +152,10 @@ point when the user changes the customer on an existing order.
 - **`50101 "Customer Rewards Wizard"`** — `PageType = NavigatePage`, the Assisted Setup wizard.
   Three steps, `Back` / `Next` / `Finish` actions with visibility bound to step state:
   1. **Welcome & Terms** — describes the extension, checkbox to accept terms. `Next` disabled until accepted.
-  2. **Activation** — text field for the activation code. Validated against `Activation Code Information` on `Finish`; an invalid or expired code shows an error and blocks completion.
-  3. **Finish** — confirmation. Writes `Customer Rewards Mgt. Setup` with `Extension Activated = true`.
-- **`50102 "Activation Codes"`** — `PageType = List`, `SourceTable = "Activation Code Information"`,
-  editable, `UsageCategory = Administration`. Lists the codes the wizard accepts and adds a computed
-  **Status** column (Valid / Expired) styled Favorable / Unfavorable. Added after implementation:
-  the install codeunit seeds codes into a table that had no UI, so there was no way to discover or
-  manage a valid code short of reading the source.
+  2. **Activation** — text field for the activation code. Validated against the fixed valid code on
+     `Finish`; an invalid code shows an inline warning and blocks completion.
+  3. **Finish** — confirmation. Writes the `Activation Code Information` record and sets
+     `Customer Rewards Mgt. Setup` with `Extension Activated = true`.
 - **`50100 "Customer Card Rewards Ext"` (pageextension on `Customer Card`)** — adds a **Rewards** group
   showing Reward Points and Reward Level, plus an action opening Reward Level List.
 
@@ -173,17 +174,11 @@ point when the user changes the customer on an existing order.
     both funnelling into one `AccrueForOrder` helper filtered to `"Document Type" = Order`,
     guarded by `IsActivated()` and by the `Reward Point Accrued` flag.
   - `Reward Level :: OnAfterInsert/Modify/DeleteEvent` → `RecalculateAllCustomers()`.
-- **`50102 "Customer Rewards Install"`** — `Subtype = Install`. Seeds activation codes and
-  registers the Assisted Setup entry via `Codeunit "Guided Experience".InsertAssistedSetup`.
-  Registration lives here rather than in a subscriber — it only needs to happen once, at install.
+- **`50102 "Customer Rewards Install"`** — `Subtype = Install`. Registers the Assisted Setup entry
+  via `Codeunit "Guided Experience".InsertAssistedSetup`. Registration lives here rather than in a
+  subscriber — it only needs to happen once, at install. No code seeding in this model.
 
-  Seeded codes (`OnInstallAppPerCompany`, idempotent):
-
-  | Code | Expiry | Purpose |
-  |---|---|---|
-  | `REWARDS-DEMO` | today + 1 year | The normal happy path |
-  | `REWARDS-TRIAL` | today + 30 days | A second valid code |
-  | `REWARDS-EXPIRED` | yesterday | Exercises the expired-code rejection path |
+  **Valid activation code:** `REWARDS-ACTIVATE` (a fixed constant in `Customer Rewards Mgt.`).
 
 ### Permissions
 
@@ -245,8 +240,8 @@ End-to-end acceptance walkthrough, run once the whole extension is built:
 |---|---|---|
 | 1 | Publish to a clean environment | Extension installs; Assisted Setup lists "Set up Customer Rewards" |
 | 2 | Create a sales order before activating | Customer's Reward Points stays `0` |
-| 3 | Run the wizard, enter `REWARDS-EXPIRED` | `Finish` stays disabled; setup not activated |
-| 4 | Run the wizard, accept terms, enter `REWARDS-DEMO` | Wizard completes; setup shows activated |
+| 3 | Run the wizard, enter any wrong code | Inline warning; `Finish` stays disabled; setup not activated |
+| 4 | Run the wizard, accept terms, enter `REWARDS-ACTIVATE` | Wizard completes; activation record written; setup shows activated |
 | 5 | Create a sales order, no reward levels defined | Points = 1, Reward Level = `NONE` |
 | 6 | Add level `BRONZE` @ 1 point | Customer recalculates to `BRONZE` |
 | 7 | Add level `SILVER` @ 5 points, create 4 more orders | Points = 5, level = `SILVER` |
@@ -299,7 +294,8 @@ End-to-end acceptance walkthrough, run once the whole extension is built:
 3. **Accrual trigger** — on **order creation**, not posting. Implemented as insert +
    `Sell-to Customer No.` validation with an idempotency flag; see
    `50101 "Sales Header Rewards Ext"` above.
-5. **Activation codes** — seeded by the install codeunit; see the table above.
+5. **Activation codes** — a single fixed valid code (`REWARDS-ACTIVATE`); no catalog, per the
+   MS Learn module. (On `master` this is a seeded catalog instead.)
 6. **Testing** — manual verification only.
 
 ## Open Questions

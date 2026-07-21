@@ -14,7 +14,6 @@ permissionset 50100 "Customer Rewards"
         table "Customer Rewards Mgt. Setup" = X,
         page "Reward Level List" = X,
         page "Customer Rewards Wizard" = X,
-        page "Activation Codes" = X,
         codeunit "Customer Rewards Mgt." = X,
         codeunit "Customer Rewards Subscribers" = X,
         codeunit "Customer Rewards Install" = X;
