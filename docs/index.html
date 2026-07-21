@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Building a Business Central Extension in AL — a beginner's build log</title>
+<meta name="description" content="A beginner-friendly walkthrough of building a Microsoft Dynamics 365 Business Central extension in AL, object by object, following the Microsoft Learn Customer Rewards tutorial — with the gotchas nobody warns you about." />
+<meta property="og:title" content="Building a Business Central Extension in AL — a beginner's build log" />
+<meta property="og:description" content="11 AL objects, built one at a time, with the compiler gotchas the tutorial leaves out." />
+<meta property="og:type" content="article" />
+<style>
+  :root {
+    --bg: #f6f7fb;
+    --bg-soft: #ffffff;
+    --card: #ffffff;
+    --border: #e5e7ef;
+    --text: #1b1d29;
+    --muted: #5b6072;
+    --accent: #5850ec;
+    --accent-2: #0ea5a3;
+    --accent-soft: #ecebfe;
+    --code-bg: #f2f2f8;
+    --code-text: #2b2140;
+    --shadow: 0 1px 2px rgba(20,20,50,.06), 0 8px 24px rgba(20,20,50,.06);
+    --radius: 14px;
+  }
+  :root[data-theme="dark"], @media (prefers-color-scheme: dark) {}
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0e0f16;
+      --bg-soft: #14151f;
+      --card: #161826;
+      --border: #262a3d;
+      --text: #e8e9f2;
+      --muted: #9aa0b6;
+      --accent: #8b85f5;
+      --accent-2: #2dd4bf;
+      --accent-soft: #1e1c3a;
+      --code-bg: #12131d;
+      --code-text: #d7d3f0;
+      --shadow: 0 1px 2px rgba(0,0,0,.4), 0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0e0f16;
+    --bg-soft: #14151f;
+    --card: #161826;
+    --border: #262a3d;
+    --text: #e8e9f2;
+    --muted: #9aa0b6;
+    --accent: #8b85f5;
+    --accent-2: #2dd4bf;
+    --accent-soft: #1e1c3a;
+    --code-bg: #12131d;
+    --code-text: #d7d3f0;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 10px 30px rgba(0,0,0,.35);
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 0 20px; }
+  code, pre, .mono { font-family: "SF Mono", "JetBrains Mono", "Fira Code", Consolas, "Liberation Mono", monospace; }
+
+  /* Top bar */
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    backdrop-filter: saturate(160%) blur(10px);
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar .wrap { display: flex; align-items: center; gap: 12px; height: 56px; }
+  .brand { font-weight: 700; letter-spacing: -.02em; display: flex; align-items: center; gap: 9px; }
+  .brand .dot { width: 22px; height: 22px; border-radius: 6px; background: linear-gradient(135deg, var(--accent), var(--accent-2)); display: inline-block; }
+  .spacer { flex: 1; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 8px 14px; border-radius: 999px; font-weight: 600; font-size: 14px;
+    border: 1px solid var(--border); background: var(--card); color: var(--text);
+    cursor: pointer; transition: transform .08s ease, border-color .15s ease;
+  }
+  .btn:hover { text-decoration: none; border-color: var(--accent); transform: translateY(-1px); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { color: #fff; }
+  .icon-btn { padding: 8px 10px; }
+
+  /* Hero */
+  .hero { padding: 64px 0 40px; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 13px; font-weight: 600; color: var(--accent);
+    background: var(--accent-soft); padding: 6px 12px; border-radius: 999px; margin-bottom: 20px;
+  }
+  h1 { font-size: clamp(30px, 5vw, 48px); line-height: 1.08; letter-spacing: -.03em; margin: 0 0 16px; }
+  .lede { font-size: clamp(17px, 2.4vw, 20px); color: var(--muted); max-width: 40em; margin: 0 0 26px; }
+  .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 30px; }
+  .stat-row { display: flex; flex-wrap: wrap; gap: 26px; padding-top: 8px; }
+  .stat { }
+  .stat b { display: block; font-size: 26px; letter-spacing: -.02em; }
+  .stat span { color: var(--muted); font-size: 13.5px; }
+
+  /* Sections */
+  section { padding: 40px 0; border-top: 1px solid var(--border); }
+  section > .wrap > h2 { font-size: clamp(23px, 3.5vw, 30px); letter-spacing: -.02em; margin: 0 0 6px; }
+  .section-sub { color: var(--muted); margin: 0 0 26px; max-width: 46em; }
+  h3 { letter-spacing: -.01em; }
+
+  .grid { display: grid; gap: 16px; }
+  .grid.two { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .grid.three { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px 18px; box-shadow: var(--shadow);
+  }
+  .card h3 { margin: 0 0 6px; font-size: 17px; }
+  .card p { margin: 0; color: var(--muted); font-size: 14.5px; }
+  .card .term { font-weight: 700; color: var(--text); }
+
+  /* Timeline */
+  .timeline { position: relative; margin-top: 8px; }
+  .step {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px 18px 18px 20px; margin-bottom: 14px; box-shadow: var(--shadow);
+    display: grid; grid-template-columns: 46px 1fr; gap: 16px; align-items: start;
+  }
+  .num {
+    width: 40px; height: 40px; border-radius: 11px; flex: none;
+    display: grid; place-items: center; font-weight: 800; font-size: 16px;
+    color: #fff; background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  }
+  .step h3 { margin: 2px 0 4px; font-size: 17.5px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .tag {
+    font-size: 11.5px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase;
+    color: var(--accent-2); background: color-mix(in srgb, var(--accent-2) 12%, transparent);
+    padding: 3px 9px; border-radius: 999px;
+  }
+  .tag.obj { color: var(--muted); background: var(--code-bg); text-transform: none; letter-spacing: 0; font-weight: 600; }
+  .step p { margin: 0 0 8px; color: var(--muted); font-size: 14.5px; }
+  .step p:last-child { margin-bottom: 0; }
+  .step .learn { color: var(--text); }
+  .step .learn b { color: var(--accent); }
+  .gotcha {
+    font-size: 13.5px; border-left: 3px solid #e0a800; padding: 6px 0 6px 12px; margin-top: 8px;
+    background: color-mix(in srgb, #e0a800 8%, transparent); border-radius: 0 8px 8px 0;
+  }
+  .gotcha b { color: var(--text); }
+
+  pre {
+    background: var(--code-bg); color: var(--code-text); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 16px; overflow-x: auto; font-size: 13px; line-height: 1.5; margin: 12px 0;
+  }
+  code.inl { background: var(--code-bg); color: var(--code-text); padding: 1.5px 6px; border-radius: 6px; font-size: .9em; }
+
+  .callout {
+    border: 1px solid var(--border); border-left: 4px solid var(--accent);
+    background: var(--bg-soft); border-radius: 10px; padding: 14px 16px; margin: 14px 0;
+  }
+  .callout.warn { border-left-color: #e0a800; }
+  .callout p { margin: 0; }
+  .callout p + p { margin-top: 8px; }
+
+  ul.clean { margin: 10px 0; padding-left: 20px; }
+  ul.clean li { margin: 7px 0; }
+
+  .branch { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: start; }
+  .branch .pill { font-family: inherit; }
+  .pill {
+    display: inline-block; padding: 4px 11px; border-radius: 999px; font-weight: 700; font-size: 13px;
+    border: 1px solid var(--border);
+  }
+  .pill.master { color: var(--accent); background: var(--accent-soft); }
+  .pill.tut { color: var(--accent-2); background: color-mix(in srgb, var(--accent-2) 12%, transparent); }
+  .pill.dev { color: #d97706; background: color-mix(in srgb, #d97706 12%, transparent); }
+
+  footer { border-top: 1px solid var(--border); padding: 34px 0 60px; color: var(--muted); font-size: 14px; }
+  footer .wrap > div { margin-bottom: 8px; }
+  .disclaimer { font-size: 12.5px; opacity: .85; margin-top: 14px; }
+
+  @media (max-width: 540px) {
+    .step { grid-template-columns: 1fr; }
+    .num { margin-bottom: -4px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="wrap">
+    <span class="brand"><span class="dot"></span> AL Build Log</span>
+    <span class="spacer"></span>
+    <a class="btn" href="#journey">The build</a>
+    <a class="btn primary" id="repoTop" href="#" target="_blank" rel="noopener">GitHub ↗</a>
+    <button class="btn icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◑</button>
+  </div>
+</div>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="eyebrow">● Beginner build log · Dynamics 365 Business Central · AL</span>
+    <h1>I built a Business Central extension in AL — one object at a time.</h1>
+    <p class="lede">
+      A from-scratch walkthrough of the Microsoft Learn <em>Customer Rewards</em> tutorial:
+      11 AL objects, built and compiled one by one, each explained in plain language —
+      plus the compiler gotchas the tutorial never warns you about.
+    </p>
+    <div class="cta-row">
+      <a class="btn primary" id="repoHero" href="#" target="_blank" rel="noopener">View the code on GitHub ↗</a>
+      <a class="btn" href="#gotchas">Skip to the gotchas →</a>
+    </div>
+    <div class="stat-row">
+      <div class="stat"><b>11</b><span>AL objects</span></div>
+      <div class="stat"><b>3</b><span>design variants</span></div>
+      <div class="stat"><b>0</b><span>prior AL experience</span></div>
+      <div class="stat"><b>100%</b><span>compiles clean</span></div>
+    </div>
+  </div>
+</header>
+
+<section id="what">
+  <div class="wrap">
+    <h2>What is this?</h2>
+    <p class="section-sub">
+      A learning project. The goal: understand how a real Business Central extension is put together
+      by building one, and writing down what every piece does.
+    </p>
+    <div class="callout">
+      <p><b>The business case.</b> Customers earn <b>one reward point per sales order</b>. You define
+      reward levels (Bronze, Silver, Gold…) each with a minimum-points threshold, and a customer is
+      assigned the highest level they qualify for. Before any of it runs, an admin activates the
+      extension through an assisted-setup wizard. That's the whole feature — small enough to finish,
+      broad enough to touch tables, pages, page/table extensions, a codeunit, events, a wizard, and
+      install logic.</p>
+    </div>
+    <p class="section-sub" style="margin-top:18px">
+      <b>What is AL?</b> AL is the language you write Business Central extensions in. You don't edit
+      Microsoft's code — you add <em>objects</em> alongside it (new tables, new pages) and
+      <em>extend</em> existing ones. Everything lives in your own licensed ID range (here,
+      <code class="inl">50100–50149</code>).
+    </p>
+  </div>
+</section>
+
+<section id="concepts">
+  <div class="wrap">
+    <h2>The vocabulary, in one screen</h2>
+    <p class="section-sub">If these six words make sense, the rest of the build reads easily.</p>
+    <div class="grid three">
+      <div class="card"><h3>Table</h3><p>Where data lives — rows and typed columns (<span class="term">fields</span>), like a database table. Example: the list of reward levels.</p></div>
+      <div class="card"><h3>Page</h3><p>The screen a user looks through to see or edit a table. A <span class="term">List</span> page is a grid; a <span class="term">Card</span> shows one record.</p></div>
+      <div class="card"><h3>Codeunit</h3><p>A container for logic. Business rules live here, not on the pages — cleaner, reusable, and better for security.</p></div>
+      <div class="card"><h3>Table / Page extension</h3><p>How you add fields or actions to <em>Microsoft's</em> objects without editing them. BC merges yours in at runtime.</p></div>
+      <div class="card"><h3>Trigger</h3><p>Code BC runs automatically at a moment — a record is inserted, a page opens, a field is validated.</p></div>
+      <div class="card"><h3>Event (pub/sub)</h3><p>One object <span class="term">publishes</span> a signal; others <span class="term">subscribe</span> and react — the key to extending core processes without touching them.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="journey">
+  <div class="wrap">
+    <h2>The build, object by object</h2>
+    <p class="section-sub">
+      Built bottom-up: data first, then the screens, then the logic that ties them together. Each object
+      compiled on its own before moving on. Where one object needed another that didn't exist yet, the
+      reference was <em>parked</em> (commented out) and restored later — you'll see that pattern below.
+    </p>
+
+    <div class="timeline">
+
+      <div class="step"><div class="num">1</div><div>
+        <h3>Reward Level <span class="tag">Table</span><span class="tag obj">table 50100</span></h3>
+        <p class="learn"><b>What & why:</b> the foundation — stores each tier as a <code class="inl">Level</code> name and a <code class="inl">Minimum Reward Points</code> threshold. Nothing else can exist until the data does.</p>
+        <p><b>Concepts:</b> fields &amp; types (<code class="inl">Text</code> vs <code class="inl">Code</code>), the primary key, and an <code class="inl">OnValidate</code> trigger enforcing unique thresholds.</p>
+        <div class="gotcha"><b>Gotcha:</b> the uniqueness check filters the whole table including the row you're editing, so re-saving an existing level without changing its points trips the "must be unique" error. Fix: exclude self.</div>
+      </div></div>
+
+      <div class="step"><div class="num">2</div><div>
+        <h3>Activation Code Information <span class="tag">Table</span><span class="tag obj">table 50101</span></h3>
+        <p class="learn"><b>What & why:</b> records the activation — the code used, when it happened, when it expires.</p>
+        <p><b>Concept:</b> <code class="inl">DataClassification = SystemMetadata</code>. Licensing/config state isn't personal data, so it's tagged differently from customer-authored content.</p>
+      </div></div>
+
+      <div class="step"><div class="num">3</div><div>
+        <h3>Customer Rewards Mgt. Setup <span class="tag">Table</span><span class="tag obj">table 50102</span></h3>
+        <p class="learn"><b>What & why:</b> a <b>singleton</b> config row that stores <em>which codeunit</em> handles the reward logic — a pointer, stored as data.</p>
+        <p><b>Concept:</b> the blank-key singleton pattern, and a <code class="inl">TableRelation</code> to the system <code class="inl">CodeUnit Metadata</code> table. This indirection looks over-engineered here — object 11 is where it pays off.</p>
+      </div></div>
+
+      <div class="step"><div class="num">4</div><div>
+        <h3>Rewards Level List <span class="tag">Page</span><span class="tag obj">page 50101</span></h3>
+        <p class="learn"><b>What & why:</b> the first screen — a grid to view and edit reward tiers.</p>
+        <p><b>Concepts:</b> <code class="inl">PageType = List</code>, the <code class="inl">repeater</code>, <code class="inl">ApplicationArea</code> (a field is invisible without it) and <code class="inl">UsageCategory</code> (a page isn't searchable in "Tell Me" without it).</p>
+        <div class="gotcha"><b>Gotcha (old tutorials break here):</b> the current compiler requires <code class="inl">field(Level; Rec.Level)</code> — the <code class="inl">Rec.</code> prefix. The tutorial's <code class="inl">field(Level; Level)</code> fails with "The name 'Level' does not exist."</div>
+      </div></div>
+
+      <div class="step"><div class="num">5</div><div>
+        <h3>Customer (Reward Points) <span class="tag">Table extension</span><span class="tag obj">tableextension 50100</span></h3>
+        <p class="learn"><b>What & why:</b> adds a <code class="inl">RewardPoints</code> field onto Microsoft's <code class="inl">Customer</code> table — without editing it.</p>
+        <p><b>Rules:</b> only <code class="inl">Extensible</code> tables can be extended; system/virtual tables can't; one table-extension per table per app.</p>
+        <div class="gotcha"><b>Gotcha (compiles, but won't publish):</b> the field ID must be inside your app's ID range. A field numbered <code class="inl">10001</code> compiles fine, then the server rejects it at publish. Keep it in range (e.g. <code class="inl">50100</code>).</div>
+      </div></div>
+
+      <div class="step"><div class="num">6</div><div>
+        <h3>Customer Card <span class="tag">Page extension</span><span class="tag obj">pageextension 50100</span></h3>
+        <p class="learn"><b>What & why:</b> shows Reward Points and Reward Level on the customer's card, right after the Name field.</p>
+        <p><b>Concept:</b> <code class="inl">addafter(Name)</code> positioning, and a value bound to a <em>page variable</em> — the level is <b>computed on load</b>, not stored. (Derived vs stored is a real design choice: derived is always fresh but you can't filter/report on it.)</p>
+      </div></div>
+
+      <div class="step"><div class="num">7</div><div>
+        <h3>Customer List <span class="tag">Page extension</span><span class="tag obj">pageextension 50101</span></h3>
+        <p class="learn"><b>What & why:</b> adds a promoted <b>Reward Levels</b> button to the ribbon. If activated it opens the list; if not, it launches the setup wizard.</p>
+        <p><b>Concepts:</b> the <code class="inl">actions</code> section, <code class="inl">Image</code> from the icon library, and <code class="inl">Promoted</code> / <code class="inl">PromotedCategory</code> / <code class="inl">PromotedIsBig</code>.</p>
+      </div></div>
+
+      <div class="step"><div class="num">8</div><div>
+        <h3>Customer Rewards Ext Mgt <span class="tag">Codeunit</span><span class="tag obj">codeunit 50101</span></h3>
+        <p class="learn"><b>What & why:</b> the brain. Is-it-activated, compute-the-level, open pages, and an <b>event-based activation</b> that can be mocked for testing. Also subscribes to the base app's "sales document released" event to accrue points.</p>
+        <p><b>Concepts:</b> defining an event (<code class="inl">[IntegrationEvent]</code>) and subscribing to it (<code class="inl">[EventSubscriber]</code>), plus subscribing to <em>Microsoft's</em> events to hook into core processes.</p>
+        <div class="gotcha"><b>Worth knowing:</b> the accrual here fires on order <em>release</em>, has no activation guard, and no idempotency (release → reopen → release counts twice). Fine for a tutorial; things you'd tighten in production.</div>
+      </div></div>
+
+      <div class="step"><div class="num">9</div><div>
+        <h3>Customer Rewards Wizard <span class="tag">Page</span><span class="tag obj">page 50100</span></h3>
+        <p class="learn"><b>What & why:</b> the assisted-setup wizard — accept terms, enter a 14-character code, finish.</p>
+        <p><b>Concept:</b> a <code class="inl">NavigatePage</code>. There's no real "paging" — all steps are groups whose <code class="inl">Visible</code> is toggled by booleans as you move through an <code class="inl">Option</code> step. Even the spacing is a field bound to an empty string.</p>
+      </div></div>
+
+      <div class="step"><div class="num">10</div><div>
+        <h3>Cust Rewards Assisted Setup <span class="tag">Codeunit</span><span class="tag obj">codeunit 50102</span></h3>
+        <p class="learn"><b>What & why:</b> registers the wizard into the <b>Assisted Setup</b> list so users can find it.</p>
+        <p><b>Concept:</b> subscribe to Guided Experience's <code class="inl">OnRegisterAssistedSetup</code> and call <code class="inl">InsertAssistedSetup</code>. You never edit the list — you answer when the system asks who wants in.</p>
+      </div></div>
+
+      <div class="step"><div class="num">11</div><div>
+        <h3>Customer Rewards Installation <span class="tag">Codeunit</span><span class="tag obj">codeunit 50100</span></h3>
+        <p class="learn"><b>What & why:</b> the payoff. An <b>install codeunit</b> that runs automatically on install and <b>seeds</b> everything: the setup pointer (object 3's field), default levels (Bronze/Silver/Gold/Platinum), and back-fills points from existing orders.</p>
+        <p><b>Concept:</b> <code class="inl">Subtype = Install</code> and the <code class="inl">DataVersion = 0.0.0.0</code> trick to tell a fresh install from a reinstall. This one line — writing the codeunit ID into the setup row — is what finally makes objects 3 and 8 work end to end.</p>
+        <div class="gotcha"><b>Gotcha:</b> install code runs on <em>fresh install only</em>, not upgrade. If a version is already published, uninstall + unpublish first or the seeding never runs.</div>
+      </div></div>
+
+    </div>
+  </div>
+</section>
+
+<section id="gotchas">
+  <div class="wrap">
+    <h2>What the tutorial doesn't warn you about</h2>
+    <p class="section-sub">The most useful things I learned weren't in the steps — they were in the errors. If you're following an older AL tutorial on a current compiler, these will save you an afternoon.</p>
+
+    <div class="grid two">
+      <div class="card"><h3>Compile ≠ publish</h3><p>Some things the compiler happily accepts, the <b>server rejects at publish</b> — most notably an extension field ID outside your app's range (<code class="inl">10001</code> compiles, then fails to deploy). "It builds" is not "it ships."</p></div>
+      <div class="card"><h3><code class="inl">Rec.</code> is now required</h3><p>On pages, source-table fields must be written <code class="inl">Rec.FieldName</code>. Older tutorials use the bare name and fail with a confusing "name does not exist" error.</p></div>
+      <div class="card"><h3>Watch for name typos across objects</h3><p>Real tutorial snippets referenced the same codeunit as both <code class="inl">"...Ext Mgt"</code> and <code class="inl">"...Ext. Mgt."</code>, and a table as both <code class="inl">"...Mgt Setup"</code> and <code class="inl">"...Mgt. Setup"</code>. A single character breaks the build. Pick one canonical name.</p></div>
+      <div class="card"><h3>Build bottom-up &amp; "park" references</h3><p>When object A needs object B that doesn't exist yet, comment out the reference with a note, keep compiling, and restore it once B is built. It keeps you green the whole way.</p></div>
+      <div class="card"><h3>Errors can cascade — and mislead</h3><p>A missing codeunit made field references look broken too. My first fix guessed wrong; changing one thing and recompiling proved the real cause. Trust the recompile, not the hypothesis.</p></div>
+      <div class="card"><h3>Old vs modern syntax still compiles</h3><p><code class="inl">TextConst</code> (vs <code class="inl">Label</code>) and inline <code class="inl">Promoted</code> properties (vs the newer <code class="inl">actionref</code> pattern) still work with no warnings — handy to know when a tutorial and your linter disagree.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="branches">
+  <div class="wrap">
+    <h2>Three ways to model the same feature</h2>
+    <p class="section-sub">The same extension, built three times, lives on three branches. Comparing them is where a lot of the learning actually happened.</p>
+
+    <div class="grid" style="gap:14px">
+      <div class="card branch">
+        <div><span class="pill master">master</span></div>
+        <div>
+          <h3 style="margin:2px 0 6px">A "production-leaning" take</h3>
+          <p>Activation codes as a <b>catalog</b> (many valid codes) with an admin page; reward level <b>stored</b> on the customer and recalculated when it changes; accrual guarded by activation and made idempotent. My own design, not the tutorial's.</p>
+        </div>
+      </div>
+      <div class="card branch">
+        <div><span class="pill tut">tutorial-design</span></div>
+        <div>
+          <h3 style="margin:2px 0 6px">Faithful to Microsoft Learn</h3>
+          <p>A <b>single activation record</b> with an expiry; a fixed valid code; activation routed through an <b>event + mock</b> so the external call can be simulated. Matches the tutorial's data model exactly.</p>
+        </div>
+      </div>
+      <div class="card branch">
+        <div><span class="pill dev">dev</span></div>
+        <div>
+          <h3 style="margin:2px 0 6px">The from-scratch build log</h3>
+          <p>Empty shell → 11 objects, one commit each, with a developer note per object in <code class="inl">/notes</code>. This is the branch this whole page is drawn from — the slow, understand-every-line path.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="takeaways">
+  <div class="wrap">
+    <h2>If you're starting AL too</h2>
+    <ul class="clean">
+      <li><b>Build one object at a time and compile after each.</b> An error on 1 object is trivial; an error buried in 11 is a hunt.</li>
+      <li><b>Data first, screens next, logic last.</b> You can't show or calculate what doesn't exist yet.</li>
+      <li><b>Keep every ID in your app's range</b> — objects <em>and</em> extension fields. The compiler won't always stop you; the server will.</li>
+      <li><b>Read the errors literally, then verify by recompiling.</b> The first plausible explanation is often wrong.</li>
+      <li><b>Write a note per object.</b> Explaining why each piece exists is how "it compiles" turns into "I understand it."</li>
+    </ul>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div><b>Built by Arief</b> while learning AL — following Microsoft Learn's <em>Build a customer rewards extension</em> path for Dynamics 365 Business Central.</div>
+    <div><a id="repoFoot" href="#" target="_blank" rel="noopener">Source code &amp; per-object notes on GitHub ↗</a></div>
+    <p class="disclaimer">
+      All explanations and commentary here are my own, written to help other beginners. "Microsoft",
+      "Dynamics 365", and "Business Central" are trademarks of Microsoft. This is an independent
+      learning project and is not affiliated with or endorsed by Microsoft. The original tutorial is
+      Microsoft's — this page summarizes what I learned building along with it, in my own words.
+    </p>
+  </div>
+</footer>
+
+<script>
+  // Theme toggle with persistence
+  (function () {
+    var root = document.documentElement;
+    var key = "al-buildlog-theme";
+    try {
+      var saved = localStorage.getItem(key);
+      if (saved) root.setAttribute("data-theme", saved);
+    } catch (e) {}
+    var btn = document.getElementById("themeToggle");
+    btn && btn.addEventListener("click", function () {
+      var cur = root.getAttribute("data-theme");
+      var isDark = cur ? cur === "dark"
+        : window.matchMedia("(prefers-color-scheme: dark)").matches;
+      var next = isDark ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      try { localStorage.setItem(key, next); } catch (e) {}
+    });
+
+    // Wire the GitHub links to the actual repo URL (this page's parent on GitHub Pages)
+    var repo = "https://github.com/ariefs-dev/learn-al-business-central";
+    ["repoTop", "repoHero", "repoFoot"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.href = repo;
+    });
+  })();
+</script>
+</body>
+</html>
