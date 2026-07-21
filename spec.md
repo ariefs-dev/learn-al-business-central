@@ -93,7 +93,10 @@ One object per file. Filename mirrors the object name, suffixed by type:
 | Field | No. | Type | Notes |
 |---|---|---|---|
 | Activation Code | 1 | `Code[50]` | Primary key. |
-| Expiration Date | 2 | `Date` | A code is valid when it exists and `Expiration Date >= WorkDate()`. |
+| Expiration Date | 2 | `Date` | A code is valid when it exists and `Expiration Date >= Today()`. |
+
+Exposes `IsValid()` as a table procedure. The validity rule lives on the table rather than in the
+codeunit so the wizard, `ValidateActivationCode`, and the Activation Codes page cannot drift apart.
 
 **`50102 "Customer Rewards Mgt. Setup"`** — singleton holding activation state.
 
@@ -133,6 +136,11 @@ point when the user changes the customer on an existing order.
   1. **Welcome & Terms** — describes the extension, checkbox to accept terms. `Next` disabled until accepted.
   2. **Activation** — text field for the activation code. Validated against `Activation Code Information` on `Finish`; an invalid or expired code shows an error and blocks completion.
   3. **Finish** — confirmation. Writes `Customer Rewards Mgt. Setup` with `Extension Activated = true`.
+- **`50102 "Activation Codes"`** — `PageType = List`, `SourceTable = "Activation Code Information"`,
+  editable, `UsageCategory = Administration`. Lists the codes the wizard accepts and adds a computed
+  **Status** column (Valid / Expired) styled Favorable / Unfavorable. Added after implementation:
+  the install codeunit seeds codes into a table that had no UI, so there was no way to discover or
+  manage a valid code short of reading the source.
 - **`50100 "Customer Card Rewards Ext"` (pageextension on `Customer Card`)** — adds a **Rewards** group
   showing Reward Points and Reward Level, plus an action opening Reward Level List.
 

@@ -41,7 +41,7 @@ codeunit 50100 "Customer Rewards Mgt."
         if not ActivationCodeInformation.Get(ActivationCode) then
             exit(false);
 
-        exit(ActivationCodeInformation."Expiration Date" >= Today());
+        exit(ActivationCodeInformation.IsValid());
     end;
 
     /// <summary>

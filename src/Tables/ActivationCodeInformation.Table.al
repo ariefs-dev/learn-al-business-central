@@ -27,4 +27,13 @@ table 50101 "Activation Code Information"
             Clustered = true;
         }
     }
+
+    /// <summary>
+    /// Whether this code can currently activate the extension. The rule lives here so the
+    /// wizard, the codeunit, and the Activation Codes page all agree on what "valid" means.
+    /// </summary>
+    procedure IsValid(): Boolean
+    begin
+        exit((Rec."Activation Code" <> '') and (Rec."Expiration Date" >= Today()));
+    end;
 }
