@@ -55,8 +55,17 @@ that fields added by an extension must use IDs from the app's allocated range.
   the app's ID range") — the same class of publish-time gate as an object-ID collision.
 - `master` uses `50100` for this exact field, which is safely in range.
 
-Committed as the tutorial has it (10001) to stay faithful; recommended change is `10001` ->
-`50100` before publishing.
+**Resolved:** changed `10001` -> `50100` (in range) when the branch was first published. The
+publish attempt confirmed the concern was real — though the field-range error was actually queued
+*behind* a schema-upgrade block (see below).
+
+## First-publish note: schema-incompatible upgrade
+
+All three branches share the same app id, so publishing `dev` over an installed `master` was
+treated as an **upgrade**, and BC refused to drop/rename `master`'s fields or change keys
+("Removing fields is not allowed"). Resolution: uninstall + unpublish the installed version so
+`dev` installs **fresh** (which also lets the install codeunit's `OnInstallAppPerCompany` seeding
+actually run).
 
 ## From the tutorial: rules to remember about table extensions
 
