@@ -24,15 +24,13 @@ pageextension 50100 "Customer Card" extends "Customer Card"
         }
     }
 
-    // Restored once codeunit "Customer Rewards Ext Mgt" exists (name to be reconciled with the
-    // list page, which references "Customer Rewards Ext. Mgt." with periods):
-    // trigger OnAfterGetRecord()
-    // var
-    //     CustomerRewardsMgtExt: Codeunit "Customer Rewards Ext Mgt";
-    // begin
-    //     // Get the reward level associated with reward points
-    //     RewardLevel := CustomerRewardsMgtExt.GetRewardLevel(Rec.RewardPoints);
-    // end;
+    trigger OnAfterGetRecord()
+    var
+        CustomerRewardsMgtExt: Codeunit "Customer Rewards Ext Mgt";
+    begin
+        // Get the reward level associated with reward points
+        RewardLevel := CustomerRewardsMgtExt.GetRewardLevel(Rec.RewardPoints);
+    end;
 
     var
         RewardLevel: Text;

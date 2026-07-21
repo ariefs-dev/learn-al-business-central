@@ -29,14 +29,13 @@ page 50101 "Rewards Level List"
         }
     }
 
-    // Activation guard restored once codeunit "Customer Rewards Ext. Mgt." exists:
-    // trigger OnOpenPage()
-    // begin
-    //     if not CustomerRewardsExtMgt.IsCustomerRewardsActivated then
-    //         Error(NotActivatedTxt);
-    // end;
-    //
-    // var
-    //     CustomerRewardsExtMgt: Codeunit "Customer Rewards Ext. Mgt.";
-    //     NotActivatedTxt: Label 'Customer Rewards is not activated';
+    trigger OnOpenPage()
+    begin
+        if not CustomerRewardsExtMgt.IsCustomerRewardsActivated then
+            Error(NotActivatedTxt);
+    end;
+
+    var
+        CustomerRewardsExtMgt: Codeunit "Customer Rewards Ext Mgt";
+        NotActivatedTxt: Label 'Customer Rewards is not activated';
 }
