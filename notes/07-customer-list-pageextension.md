@@ -104,3 +104,21 @@ not, it runs the customer rewards wizard page (created in a later module).
 - **Codeunit name clash** persists: this page and the Customer Card use
   `"Customer Rewards Ext Mgt"` (no periods); the Rewards Level List uses
   `"Customer Rewards Ext. Mgt."` (with periods). Reconcile when the codeunit is built.
+
+## Added later: Reward Points / Reward Level columns
+
+Beyond the tutorial. A `layout` section was added (`addafter(Name)`) to also show the two values
+on the customer **list**, not just the card:
+
+- **Reward Points** binds to `Rec.RewardPoints` (a stored field) directly.
+- **Reward Level** is not stored, so it's computed per row via a page variable in
+  `OnAfterGetRecord` calling `GetRewardLevel(Rec.RewardPoints)` — the same derived approach as the
+  Customer Card.
+
+**Client tip:** added fields don't appear in the customer list's default **tile/brick** view.
+Switch to the grid/list view, or **Personalize -> + Field** and drag them in.
+
+**Performance tradeoff:** `OnAfterGetRecord` runs `GetRewardLevel` (a DB query) for *every visible
+row*, on every refresh. Invisible on Cronus (5 customers); on a list of thousands this per-row
+query is a real cost. A **stored** level field (as on `master`) would render with no per-row query.
+Same derived-vs-stored tradeoff as object 6, now visible on a list instead of a single card.
