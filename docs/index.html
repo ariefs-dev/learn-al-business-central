@@ -190,6 +190,9 @@
     .step { grid-template-columns: 1fr; }
     .num { margin-bottom: -4px; }
   }
+  @media (max-width: 640px) {
+    .navlink { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -198,7 +201,8 @@
   <div class="wrap">
     <span class="brand"><span class="dot"></span> AL Build Log</span>
     <span class="spacer"></span>
-    <a class="btn" href="#journey">The build</a>
+    <a class="btn navlink" href="#journey">The build</a>
+    <a class="btn navlink" href="#testing">Testing</a>
     <a class="btn primary" id="repoTop" href="#" target="_blank" rel="noopener">GitHub ↗</a>
     <button class="btn icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◑</button>
   </div>
@@ -394,6 +398,41 @@
           <p>Empty shell → 11 objects, one commit each, with a developer note per object in <code class="inl">/notes</code>. This is the branch this whole page is drawn from — the slow, understand-every-line path.</p>
         </div>
       </div>
+    </div>
+  </div>
+</section>
+
+<section id="testing">
+  <div class="wrap">
+    <h2>But does it actually run?</h2>
+    <p class="section-sub">
+      Compiling is not the finish line — a lot of things build fine and then misbehave (or refuse
+      to publish) on a real environment. So I published to a Business Central sandbox and tested
+      the whole flow, one observable step at a time.
+    </p>
+
+    <div class="callout warn">
+      <p><b>The publish itself taught me something.</b> My first deploy was rejected — not for a
+      code bug, but because an earlier version was already installed and the new tables had a
+      different shape. Business Central <b>won't drop or rename published fields on an upgrade</b>
+      (it's protecting your data). The fix was to uninstall the old version so the new one installs
+      fresh. Lesson: <b>publishing is an upgrade, and upgrades have rules the compiler never
+      mentions.</b></p>
+    </div>
+
+    <div class="grid two" style="margin-top:16px">
+      <div class="card"><h3>1 · Activate</h3><p>Open the setup wizard from Assisted Setup, accept the terms, enter a 14-character code, finish. Proves the wizard, the event-based activation, and that install-time seeding worked.</p></div>
+      <div class="card"><h3>2 · Confirm the levels</h3><p>The Reward Levels list opens with Bronze / Silver / Gold / Platinum — seeded automatically by the install codeunit. (Before activation, the page refuses to open — by design.)</p></div>
+      <div class="card"><h3>3 · Check a customer</h3><p>The Customer Card shows Reward Points and a Reward Level computed live from those points.</p></div>
+      <div class="card"><h3>4 · Earn a point</h3><p>Create a sales order and <b>release</b> it — the customer's points go up by exactly one. That's an event subscriber reacting to a core Business Central process.</p></div>
+    </div>
+
+    <div class="callout" style="margin-top:16px">
+      <p><b>Testing surfaces design decisions, too.</b> On this branch, points accrue with no
+      "is it activated?" guard and no protection against counting the same order twice (reopen +
+      re-release = another point). Neither is a crash — they're <em>choices</em>. Seeing them run is
+      what made me understand why a production version would tighten both. The full step-by-step test,
+      with expected results and a pass/fail checklist, is in the repo.</p>
     </div>
   </div>
 </section>
