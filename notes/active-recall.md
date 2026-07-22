@@ -234,8 +234,136 @@ thing and **recompile** to confirm the real cause rather than trusting the hypot
 
 ---
 
+## 8 · Scenarios — apply it
+
+These have no single line to memorize — reason through them. Say your decision **and your
+justification** before checking. Several have more than one defensible answer; the reasoning matters
+more than the verdict.
+
+<details><summary>S1. A manager wants a report that lists every customer with their reward tier, filtered to Gold and above. On this branch, Reward Level is computed on the card, not stored. Can you build that report as-is? What would you change?</summary>
+
+**No — not cleanly.** The level is a *derived page variable*, so it doesn't exist in the database;
+you can't filter or report on a value that was never stored. Options:
+
+1. **Store the level** — add a `Reward Level` field to the Customer table and populate it whenever
+   points change (this is the `master` design). Now you can filter/report normally.
+2. Compute in the report's dataitem trigger per row — works, but you can't push the filter to SQL,
+   so "Gold and above" means fetching everyone and filtering in code (slow at scale).
+
+The report requirement is exactly the case where **stored beats derived**. Derived was fine for a
+single card; reporting/filtering flips the tradeoff.
+</details>
+
+<details><summary>S2. You need to store a company-wide "reward points expiry policy" (one value for the whole company). New table or something else — and how do you shape it?</summary>
+
+A **singleton setup table**: a `Code[10] "Primary Key"` left blank, one row, read with `Get('')`.
+That's the idiomatic BC config pattern (like `Sales & Receivables Setup`). Don't invent a
+one-row-with-a-real-key table or store it on every customer — a singleton makes "there is exactly
+one policy" explicit and easy to fetch.
+</details>
+
+<details><summary>S3. Marketing wants points to accrue when an order is *posted*, not when it's released. What do you change, and what do you watch out for?</summary>
+
+Change the **event you subscribe to** — instead of `OnAfterReleaseSalesDoc`, subscribe to a posting
+event on the sales-post codeunit (e.g. an `OnAfter...Post` event that gives you the posted document /
+customer). Watch out for:
+
+- **Posting releases first** — make sure you're not now double-counting (release accrual + post
+  accrual). Pick one moment.
+- **Idempotency** — posting can produce multiple documents (invoice, shipment); accrue once per order,
+  not once per posted artifact.
+- The subscriber signature must match the chosen event exactly.
+</details>
+
+<details><summary>S4. QA reports a customer got 3 points from a single order. How did that happen on this branch, and how would you prevent it?</summary>
+
+The accrual subscriber has **no idempotency**: each `OnAfterReleaseSalesDoc` adds a point, and an
+order can be **reopened and re-released** repeatedly. Three release cycles → three points. Prevent it
+with a **flag on the sales header** (a `Boolean "Reward Point Accrued"` via a tableextension) set on
+first accrual and checked before accruing again — accrue only when the flag is false, then set it.
+(That's the `master` approach.)
+</details>
+
+<details><summary>S5. You add a new field to the Customer table extension, publish, and it's rejected. Give two *different* reasons this could happen and how you'd tell them apart.</summary>
+
+1. **Field ID out of range** — the field number isn't in `app.json`'s `idRanges`. The publish error
+   names the field/range. Fix: renumber into range.
+2. **Schema-incompatible upgrade** — you *renamed/removed* a previously published field, or changed a
+   key; BC blocks it ("removing fields is not allowed") to protect data. Fix: keep old fields, or
+   uninstall + unpublish for a fresh install in dev.
+
+Tell them apart by **reading the error**: "not within the range" = #1; "cannot be located / removing
+fields not allowed / changing key" = #2.
+</details>
+
+<details><summary>S6. You want both the tutorial-design and the production-design extensions installed on the same sandbox at once to compare them live. What has to change?</summary>
+
+They currently share one **app ID**, so BC treats them as the same app (only one installs). Give one
+of them a **different `id` (GUID)** in `app.json` — then they're two distinct apps and can coexist.
+(You'd likely also want distinct object IDs if the ranges overlap and both extend the same base
+objects, to avoid collisions.)
+</details>
+
+<details><summary>S7. Your list page shows a computed Reward Level column and users say the customer list is slow. Diagnose and fix.</summary>
+
+The column is computed in **`OnAfterGetRecord`**, which runs `GetRewardLevel` — a DB query — **for
+every visible row on every refresh**. On thousands of rows that's a query storm. Fixes, best first:
+
+1. **Store the level** as a real field and bind the column to it (no per-row query).
+2. If it must stay derived, make it a **FlowField/CalcFormula** or otherwise push work to SQL rather
+   than per-row AL.
+3. At minimum, don't show the derived column in the default view.
+
+Same derived-vs-stored tradeoff — this time the cost lands on a *list*.
+</details>
+
+<details><summary>S8. A teammate's install codeunit works when they debug it but the seed data never appears after a normal deploy to a sandbox that already had the app. Why?</summary>
+
+Install code (`OnInstallAppPerCompany`) runs on **fresh install**, not on **upgrade**. Republishing
+over an already-installed app is an upgrade, so the install trigger doesn't fire. Either uninstall +
+unpublish first (true fresh install), or move the "must run on new versions too" logic into an
+**upgrade codeunit** (`OnUpgradePerCompany`) with upgrade tags.
+</details>
+
+<details><summary>S9. You must call an external API to validate activation codes, but you want the build to be testable offline. How would you structure it?</summary>
+
+**Route the external call through an event** and provide a **mock**. Raise an event ("get status from
+server") and have a subscriber do the real HTTP call — gated by a `CanHandle()` check that reads a
+setup pointer. In tests, point the setup at a mock codeunit (or let the default no-op/mock respond)
+so no real network call happens. This is exactly the activation pattern on this branch: the seam is
+the event, and the setup's codeunit-ID field chooses real vs mock.
+</details>
+
+<details><summary>S10. Compile fails with "The name 'Amount' does not exist in the current context" on a page field, but the field clearly exists on the source table. Most likely cause?</summary>
+
+Missing **`Rec.` prefix**. The current compiler requires `field(Amount; Rec.Amount)`; the bare
+`field(Amount; Amount)` produces exactly this misleading error. (Classic when copying older tutorial
+code.)
+</details>
+
+<details><summary>S11. You want the Reward Points column on the customer list, but it's not showing after you publish. Walk through what you check.</summary>
+
+1. **Did it publish?** Confirm VS Code said "successfully published."
+2. **Which view?** The default **tile/brick** view shows only a fixed field set — added fields don't
+   appear there. Switch to the **grid/list** view, or **Personalize → + Field** and drag it in.
+3. **Is it in the Personalize field list?** If yes → it published; you just need to place it. If no →
+   it didn't publish; redeploy.
+
+The field existing ≠ the field being visible in every view.
+</details>
+
+<details><summary>S12. A stakeholder asks you to "just quickly hide the Blocked field on the Customer Card for our users." How, without touching Microsoft's page?</summary>
+
+A **pageextension** on `Customer Card`. You can't delete a base control, but you can set its
+`Visible` (or `Enabled`) to `false` in a `modify(Blocked)` block, or bind it to a boolean you control.
+Same principle as adding fields — you extend and adjust, never edit the base object.
+</details>
+
+---
+
 ### Suggested spaced-recall schedule
 - **Day 0** (today): answer all; note the misses.
 - **Day 1**: redo only the ones you missed.
 - **Day 3** and **Day 7**: full pass again.
 - Anything you miss twice → turn into its own flashcard or re-read that object's note.
+- **Scenarios**: revisit after the recall questions feel easy — they're the real test of transfer.
